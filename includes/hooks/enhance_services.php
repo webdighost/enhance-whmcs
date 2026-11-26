@@ -1,6 +1,6 @@
 <?php
 /**
- * Enhance WHMCS Hook - buttons in the client's services list (v1.6.0)
+ * Enhance WHMCS Hook - buttons in the client's services list (v1.7.0)
  *
  * On clientarea.php?action=services, adds "Open control panel" (single sign-on,
  * the same link as the button of the service page) and "Manage" to each Enhance

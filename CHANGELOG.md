@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.7.0 - 2026-11-26
+
+### Statistics link
+- Per website, in the CDN block of the service tab: *Statistics button* and the website's public analytics
+  URL. The client area shows **Statistics** next to *WordPress admin*, opening the link in a new tab
+  (`noopener noreferrer`). https only, no credentials, never requested by the module; independent of the
+  CDN being active on the website; hidden while the subscription is suspended.
+- New columns `stats_enabled` and `stats_url` in `mod_enhance_cdn_sites`, added automatically.
+
+### Review fixes
+- An invalid statistics URL no longer discards the CDN changes made in the same save (the previous link
+  is kept and the error is shown).
+- The CDN overview lists only websites with CDN (not those with only a statistics link) and computes
+  the plans once.
+
 ## 1.6.0 - 2026-11-18
 
 ### Client area

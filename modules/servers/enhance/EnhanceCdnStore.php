@@ -1,6 +1,6 @@
 <?php
 /**
- * CDN - local storage (v1.6.0)
+ * CDN - local storage (v1.7.0)
  *
  *   mod_enhance_cdn_sites   CDN configuration per Enhance website (manual, by the admin)
  *   mod_enhance_cdn_daily   traffic per website, pull zone and UTC day (unique: re-syncs replace, never add)
@@ -54,10 +54,19 @@ class EnhanceCdnStore
                 $t->timestamp('last_success_at')->nullable();
                 $t->string('last_sync_status', 16)->default('never');  // never / ok / error
                 $t->text('last_error')->nullable();
+                $t->boolean('stats_enabled')->default(false);   // public statistics button in the client area
+                $t->string('stats_url', 500)->nullable();
                 $t->timestamp('created_at')->nullable();
                 $t->timestamp('updated_at')->nullable();
                 $t->index(['service_id'], 'enh_cdn_service');
                 $t->index(['zone_id'], 'enh_cdn_zone');
+            });
+        }
+        // 1.7.0: public statistics link per website.
+        if (!$schema->hasColumn(self::T_SITES, 'stats_enabled')) {
+            $schema->table(self::T_SITES, function ($t) {
+                $t->boolean('stats_enabled')->default(false);
+                $t->string('stats_url', 500)->nullable();
             });
         }
         if (!$schema->hasTable(self::T_DAILY)) {

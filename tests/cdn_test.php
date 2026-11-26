@@ -174,4 +174,44 @@ $res = EnhanceCdnSync::syncAll($TODAY);
 $check('sync of all active websites, then not due before the interval', $res['sites'] === 2 && $res['ok'] === 2 && !EnhanceCdnSync::isDue(), json_encode($res));
 $overview = enhance_importer_cdn_overview('x');
 $check('overview lists the websites with CDN', strpos($overview, 'acme.pt') !== false && strpos($overview, 'site01.pt') !== false);
+
+// --- 10. Public statistics link per website (admin sets it; the client opens it in a new tab)
+$_SESSION = ['adminid' => 1];
+$check('schema: statistics columns present', Capsule::schema()->hasColumn('mod_enhance_cdn_sites', 'stats_enabled') && Capsule::schema()->hasColumn('mod_enhance_cdn_sites', 'stats_url'));
+foreach (['javascript:alert(1)', 'https://user:pw@stats.example.com/x', 'ftp://stats.example.com', 'https://exa mple.com/x', 'https://stats.example.com/"><script>', 'stats.example.com/x', 'https://localhost/x', 'http://analytics.example.com/share/x'] as $bad) {
+    $e = $save([$WEB2 => ['present' => 1, 'stats' => 1, 'stats_url' => $bad]]);
+    $site = EnhanceCdnStore::site($WEB2);
+    $check('invalid statistics URL refused: ' . $bad, !$e->success && strpos($e->message, 'URL das estatísticas inválido') !== false && (!$site || empty($site->stats_enabled)), json_encode($e));
+}
+$e = $save([$WEB2 => ['present' => 1, 'stats' => 1, 'stats_url' => '']]);
+$check('statistics button without URL refused', !$e->success && strpos($e->message, 'preencha o URL das estatísticas') !== false);
+$mark = count($log());
+$e = $save([$WEB2 => ['present' => 1, 'stats' => 1, 'stats_url' => ' https://analytics.example.com/share/site01.pt?auth=AbC&period=30d ']]);
+$site = EnhanceCdnStore::site($WEB2);
+$check('statistics on a website without CDN: saved, CDN stays off, no error, URL never requested', $e->success && $site && (int) $site->stats_enabled === 1 && $site->stats_url === 'https://analytics.example.com/share/site01.pt?auth=AbC&period=30d' && !$site->active && $site->last_error === null && !array_filter(array_slice($log(), $mark), fn($r) => strpos($r[1], '/bunny/') === 0 || strpos($r[1], 'analytics') !== false), json_encode([$e, $site]));
+$e = $save([$WEB => ['present' => 1, 'active' => 1, 'host' => 'other.cdn.example.com', 'zone' => '1002', 'plan' => 'volume', 'stats' => '', 'stats_url' => 'https://analytics.example.com/share/acme.pt']]);
+$site = EnhanceCdnStore::site($WEB);
+$check('URL kept with the button off (CDN settings of the website unchanged)', $e->success && (int) $site->stats_enabled === 0 && $site->stats_url === 'https://analytics.example.com/share/acme.pt' && $site->active && (int) $site->zone_id === 1002, json_encode($e));
+$e = $save([$WEB => ['present' => 1, 'active' => 1, 'host' => 'other.cdn.example.com', 'zone' => '1002', 'plan' => 'standard', 'stats' => 1, 'stats_url' => 'javascript:alert(1)']]);
+$site = EnhanceCdnStore::site($WEB);
+$check('invalid statistics URL: error, previous link kept, CDN changes of the same save still applied', !$e->success && $site->plan === 'standard' && (int) $site->stats_enabled === 0 && $site->stats_url === 'https://analytics.example.com/share/acme.pt', json_encode([$e, $site]));
+$overview = enhance_importer_cdn_overview('x');
+$check('CDN overview: websites with only a statistics link are not listed', strpos($overview, 'acme.pt') !== false && strpos($overview, 'site01.pt') === false && strpos($overview, 'Zona 0') === false);
+$fields = _enhance_cdn_admin_fields($p);
+$f = current($fields);
+$check('admin block: checkbox and URL field per website, value escaped, badge when on', strpos($f, 'name="enhance_cdn[' . $WEB2 . '][stats]" value="1" checked') !== false && strpos($f, 'value="https://analytics.example.com/share/site01.pt?auth=AbC&amp;period=30d"') !== false && strpos($f, 'label label-info') !== false);
+$_SESSION = ['uid' => 9];
+$ca = enhance_ClientArea($p);
+$byId = [];
+foreach ($ca['templateVariables']['sites']['items'] as $w) $byId[$w['id']] = $w['stats_url'];
+$check('client area: link only where the button is on', $byId[$WEB2] === 'https://analytics.example.com/share/site01.pt?auth=AbC&period=30d' && $byId[$WEB] === '', json_encode($byId));
+foreach ($ca['templateVariables'] as $k => $v) $smarty->assign($k, $v);
+$html = $smarty->fetch($argv[1] . '/modules/servers/enhance/templates/clientarea.tpl');
+$check('template: "Estatísticas" button, new tab, no referrer, escaped URL', substr_count($html, '>Estatísticas<') + substr_count(preg_replace('/\s+/', ' ', $html), '</i> Estatísticas </a>') >= 1 && strpos($html, 'target="_blank" rel="noopener noreferrer" href="https://analytics.example.com/share/site01.pt?auth=AbC&amp;period=30d"') !== false && substr_count($html, 'fa-chart-bar') === 1, preg_replace('/\s+/', ' ', substr($html, strpos($html, 'site01.pt') ?: 0, 1500)));
+EnhanceSettings::save(['cdn_enabled' => ''], ['cdn_enabled']);
+$ca = enhance_ClientArea($p);
+$check('CDN integration off: no statistics button', !array_filter(array_column($ca['templateVariables']['sites']['items'], 'stats_url')));
+EnhanceSettings::save(['cdn_enabled' => '1'], ['cdn_enabled']);
+$res = EnhanceCdnSync::syncAll($TODAY);
+$check('a website with statistics only is not synchronised with the CDN provider', !in_array($WEB2, array_column(EnhanceCdnStore::activeSites(), 'website_id'), true));
 echo $fails ? "$fails FAILED\n" : "ALL PASSED\n";

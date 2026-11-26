@@ -1,6 +1,6 @@
 <?php
 /**
- * CDN - admin service tab block, its save handler and client area data (v1.6.0)
+ * CDN - admin service tab block, its save handler and client area data (v1.7.0)
  *
  * The CDN is configured per Enhance website by the admin, in the service tab:
  * the fields are part of the WHMCS service form (CSRF and permissions by WHMCS)
@@ -87,7 +87,8 @@ function _enhance_cdn_admin_fields(array $params): array
         }
         // Websites without the CDN stay collapsed so services with many sites remain readable.
         $title = '<i class="fas fa-globe"></i> ' . $h($domain)
-            . ' <span class="label ' . ($active ? 'label-success' : 'label-default') . '">' . $h(EnhanceLang::t($active ? 'cdn.active' : 'cdn.inactive')) . '</span>';
+            . ' <span class="label ' . ($active ? 'label-success' : 'label-default') . '">' . $h(EnhanceLang::t($active ? 'cdn.active' : 'cdn.inactive')) . '</span>'
+            . (!empty($site->stats_enabled) ? ' <span class="label label-info">' . $h(EnhanceLang::t('cdn.stats_badge')) . '</span>' : '');
         $html .= '<div style="border:1px solid #dde3ea;border-radius:8px;padding:' . ($site ? '12px 14px' : '8px 14px') . ';margin:0 0 ' . ($site ? '10px' : '6px') . ';">'
             . ($site
                 ? '<h4 style="margin:0 0 8px;font-size:15px;">' . $title . '</h4>'
@@ -104,6 +105,10 @@ function _enhance_cdn_admin_fields(array $params): array
             . '<div style="margin-top:6px;">'
             . '<label style="font-weight:normal;margin-right:14px;"><input type="checkbox" name="' . $n . '[sync]" value="1"> ' . $h(EnhanceLang::t('cdn.field_sync_now')) . '</label>'
             . '<label style="font-weight:normal;"><input type="checkbox" name="' . $n . '[confirm_shared]" value="1"> ' . $h(EnhanceLang::t('cdn.field_confirm_shared')) . '</label>'
+            . '</div>'
+            . '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:6px;">'
+            . '<label style="font-weight:normal;margin:0;"><input type="checkbox" name="' . $n . '[stats]" value="1"' . (!empty($site->stats_enabled) ? ' checked' : '') . '> ' . $h(EnhanceLang::t('cdn.field_stats')) . '</label>'
+            . '<input type="url" class="form-control input-sm" style="width:420px;max-width:100%;" maxlength="500" name="' . $n . '[stats_url]" value="' . $h($site->stats_url ?? '') . '" placeholder="' . $h(EnhanceLang::t('cdn.field_stats_url_ph')) . '" aria-label="' . $h(EnhanceLang::t('cdn.field_stats_url')) . '">'
             . '</div>'
             . ($site ? '' : '</div></details>');
 
@@ -192,9 +197,21 @@ function _enhance_cdn_admin_save(array $params): void
             $limit = $limitRaw === '' ? null : (preg_match('/^\d{1,7}$/', $limitRaw) && (int) $limitRaw > 0 ? (int) $limitRaw : false);
             $activated = trim((string) ($in['activated'] ?? ''));
             $activatedOk = $activated === '' || (bool) DateTime::createFromFormat('!Y-m-d', $activated);
+            $statsOn = !empty($in['stats']);
+            $statsRaw = trim((string) ($in['stats_url'] ?? ''));
+            $statsUrl = _enhance_stats_url($statsRaw);
 
-            // Nothing typed for a website without CDN: nothing to store.
-            if (!$site && !$active && $zone === null && $host === '') continue;
+            // Nothing typed for a website without CDN or statistics: nothing to store.
+            if (!$site && !$active && $zone === null && $host === '' && !$statsOn && $statsRaw === '') continue;
+
+            // A wrong statistics link keeps the previous one; the CDN fields of the website are still saved.
+            if ($statsUrl === false || ($statsOn && $statsUrl === null)) {
+                $errors[] = EnhanceLang::t($statsUrl === false ? 'cdn.err_stats_url' : 'cdn.err_stats_url_required', ['domain' => $domain]);
+                $statsOn = $site ? (bool) $site->stats_enabled : false;
+                $statsUrl = $site ? _enhance_stats_url((string) $site->stats_url) : null;
+                if ($statsUrl === false) $statsUrl = null;
+                if (!$site && !$active && $zone === null && $host === '') continue;
+            }
 
             if ($active && $zone === null) { $errors[] = EnhanceLang::t('cdn.err_zone_required', ['domain' => $domain]); continue; }
             if ($zoneRaw !== '' && $zone === null) { $errors[] = EnhanceLang::t('cdn.err_zone_invalid', ['domain' => $domain]); continue; }
@@ -237,6 +254,8 @@ function _enhance_cdn_admin_save(array $params): void
                 'cdn_host'   => $host,
                 'plan'       => $plan,
                 'limit_gb'   => $limit,
+                'stats_enabled' => $statsOn,
+                'stats_url'  => $statsUrl,
             ];
             if ($activated !== '') {
                 $data['activated_at'] = $activated;
@@ -252,7 +271,7 @@ function _enhance_cdn_admin_save(array $params): void
                 // A new zone starts its own back-fill; the history of the previous zone is kept.
                 $data['last_success_at'] = null;
                 $data['last_sync_status'] = 'never';
-                $data['last_error'] = $cdn ? null : EnhanceLang::t('cdn.not_validated');
+                $data['last_error'] = ($cdn || !$active) ? null : EnhanceLang::t('cdn.not_validated');
             }
             EnhanceCdnStore::saveSite($websiteId, $data);
             $saved++;
@@ -311,6 +330,44 @@ function _enhance_cdn_client_data(int $serviceId, array $websiteIds): array
             'stale'       => $site->last_sync_status === 'error' && $usage['has_data'],
             'updated'     => $site->last_success_at ? date(EnhanceLang::t('fmt.date') . ' H:i', strtotime((string) $site->last_success_at)) : '',
         ];
+    }
+    return $out;
+}
+
+// =============================================================================
+// Public statistics link (per website)
+// =============================================================================
+
+/**
+ * Normalised public statistics URL: null when empty, false when invalid.
+ * Only https addresses with a host and without credentials; the module never
+ * requests it, the client's browser opens it in a new tab.
+ */
+function _enhance_stats_url(string $raw)
+{
+    $raw = trim($raw);
+    if ($raw === '') return null;
+    if (strlen($raw) > 500 || preg_match('/[\s\x00-\x1f\x7f<>"\'`\\\\]/', $raw)) return false;
+    $parts = parse_url($raw);
+    if (!is_array($parts) || !isset($parts['scheme'], $parts['host'])) return false;
+    if (strtolower($parts['scheme']) !== 'https') return false; // share links often carry an access token
+    if (isset($parts['user']) || isset($parts['pass'])) return false;
+    if (!preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i', $parts['host']) && !filter_var($parts['host'], FILTER_VALIDATE_IP)) return false;
+    return $raw;
+}
+
+/** Statistics links of the websites shown (id => URL), local data only. */
+function _enhance_stats_client_links(int $serviceId, array $websiteIds): array
+{
+    // Edited in the CDN block of the service tab, so it follows the CDN integration switch.
+    if (!$websiteIds || !EnhanceSettings::get('cdn_enabled')) return [];
+    $stored = EnhanceCdnStore::sitesForService($serviceId);
+    $out = [];
+    foreach ($websiteIds as $id) {
+        $site = $stored[strtolower((string) $id)] ?? null;
+        if (!$site || empty($site->stats_enabled)) continue;
+        $url = _enhance_stats_url((string) $site->stats_url);
+        if (is_string($url)) $out[$id] = $url;
     }
     return $out;
 }

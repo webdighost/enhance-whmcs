@@ -1,4 +1,4 @@
-# Enhance para WHMCS - v1.6.0 (guia em português)
+# Enhance para WHMCS - v1.7.0 (guia em português)
 
 Módulo de servidor, addon de gestão (Enhance Manager) e hooks que ligam o WHMCS ao painel
 [Enhance](https://enhance.com) através da API REST. Interface em inglês com tradução completa em
@@ -166,6 +166,14 @@ marcados como vistos. Os clientes nunca são notificados.
 - O Registo de Módulos recebe apenas um resumo (estado, tamanho, erro) com a chave mascarada, nunca o
   conteúdo das respostas.
 - Novas tentativas com espera em HTTP 429 e 5xx.
+
+**Link de estatísticas** (por website, opcional): no mesmo bloco CDN do separador do serviço, marque
+*Botão de estatísticas* e cole o link **público** do website na sua ferramenta de Analytics (por exemplo
+um painel público/partilhado). A área de cliente passa a mostrar o botão **Estatísticas** ao lado de
+*Administração WordPress*, que abre o link num novo separador (`noopener noreferrer`). Só são aceites
+endereços `https://` sem utilizador/palavra-passe; o módulo nunca acede ao link. Não exige CDN ativo nesse
+website, mas o bloco só aparece com a integração CDN ligada. Fica escondido enquanto a subscrição estiver
+suspensa.
 
 **Limitações**
 - A API do fornecedor não indica o custo por período: o bloco da administração mostra o custo da Pull

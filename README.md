@@ -1,4 +1,4 @@
-# Enhance for WHMCS - v1.6.0
+# Enhance for WHMCS - v1.7.0
 
 WHMCS server module, management addon (Enhance Manager) and hooks that connect WHMCS to the
 [Enhance](https://enhance.com) control panel through its REST API.
@@ -197,6 +197,13 @@ marked as seen. Clients are never notified.
   CDN address is only compared with the Pull Zone hostnames, never requested (no SSRF).
 - The Module Log receives only a summary (status, size, error) with the key masked, never response bodies.
 - Retries with back-off on HTTP 429 and 5xx.
+
+**Statistics link** (per website, optional): in the same CDN block of the service tab, tick *Statistics
+button* and paste the website's **public** link of your analytics tool (for example a public/shared
+dashboard). The client area then shows a **Statistics** button next to *WordPress admin*, which opens the
+link in a new tab (`noopener noreferrer`). Only `https://` addresses without user/password are accepted;
+the module never requests the link. It does not need the CDN to be active on that website, but the block
+appears only while the CDN integration is enabled. Hidden while the subscription is suspended.
 
 **Limitations**
 - The provider API has no cost per period: the admin block shows the provider's charge for the current

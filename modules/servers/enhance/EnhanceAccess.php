@@ -1,6 +1,6 @@
 <?php
 /**
- * Enhance WHMCS Module - who may use the panel login and tools of a client (v1.6.0)
+ * Enhance WHMCS Module - who may use the panel login and tools of a client (v1.7.0)
  *
  * Shared by the server module and the client area hooks, which run on pages
  * where the server module is not loaded.

@@ -1,6 +1,6 @@
 <?php
 /**
- * Enhance WHMCS Server Module v1.6.0
+ * Enhance WHMCS Server Module v1.7.0
  *
  * Supports: account creation, suspension, termination, plan change, SSO,
  * admin services tab, dynamic plan dropdown, connection test, usage update.
@@ -778,9 +778,12 @@ function enhance_ClientArea(array $params): array
         }
         // CDN: local data only (synchronised by the cron), for these websites of this service.
         $cdn = _enhance_cdn_client_data($serviceId, array_column($items, 'id'));
+        // Public statistics link (set per website by the admin), hidden while the subscription is suspended.
+        $stats = empty($overview['suspended']) ? _enhance_stats_client_links($serviceId, array_column($items, 'id')) : [];
         foreach ($items as &$w) {
             $w['tools'] = $tools[$w['id']] ?? null;
             $w['cdn'] = $cdn[$w['id']] ?? null;
+            $w['stats_url'] = $w['active'] ? ($stats[$w['id']] ?? '') : '';
         }
         unset($w);
 

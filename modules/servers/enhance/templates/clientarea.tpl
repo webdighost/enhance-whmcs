@@ -1,4 +1,4 @@
-{* Enhance WHMCS Module - Client Area (v1.6.0). Texts: lang/*.php, keys "ca.*" *}
+{* Enhance WHMCS Module - Client Area (v1.7.0). Texts: lang/*.php, keys "ca.*" *}
 
 <style>
     /*
@@ -485,6 +485,11 @@
                                 <span class="wd-enhance-status is-off">{$enhanceLang.inactive|escape}</span>
                             {/if}
                         </h4>
+                        {capture name=statsbtn}{if $site.stats_url}
+                            <a class="btn btn-default btn-sm" target="_blank" rel="noopener noreferrer" href="{$site.stats_url|escape}">
+                                <i class="fas fa-chart-bar"></i> {$enhanceLang.stats|escape}
+                            </a>
+                        {/if}{/capture}
                         {capture name=cdnbox}{if $site.cdn}
                             <div class="wd-enhance-cdn{if $site.cdn.active && $site.cdn.level} is-{$site.cdn.level}{/if}">
                                 <div class="wd-enhance-cdn-head">
@@ -558,6 +563,7 @@
                                         <i class="fab fa-wordpress"></i> {$enhanceLang.wordpress|escape}{if $wp.path} ({$wp.path|escape}){/if}
                                     </a>
                                 {/foreach}
+                                {$smarty.capture.statsbtn}
                             </div>
                             {$smarty.capture.cdnbox}
 
@@ -589,7 +595,8 @@
                                     {/foreach}
                                 </table>
                             {/if}
-                        {elseif $site.cdn}
+                        {elseif $site.cdn || $site.stats_url}
+                            {if $site.stats_url}<div class="wd-enhance-tools-row">{$smarty.capture.statsbtn}</div>{/if}
                             {$smarty.capture.cdnbox}
                         {/if}
                     </div>

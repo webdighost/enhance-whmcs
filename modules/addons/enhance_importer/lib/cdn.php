@@ -106,7 +106,9 @@ function enhance_importer_cdn_overview(string $action): string
 {
     $h = 'enhance_importer_h';
     $t = fn(string $k, array $v = []) => enhance_importer_t($k, $v);
-    $sites = EnhanceCdnStore::allSites();
+    // Websites with only a statistics link have no CDN to show here.
+    $sites = array_filter(EnhanceCdnStore::allSites(), fn($s) => $s->active || $s->zone_id !== null);
+    $plans = _enhance_cdn_plans();
     $rows = '';
     foreach ($sites as $site) {
         $u = EnhanceCdnStore::usage($site, gmdate('Y-m-d'));
@@ -116,7 +118,7 @@ function enhance_importer_cdn_overview(string $action): string
             . ($site->last_error ? '<br><small class="text-danger">' . $h(mb_substr((string) $site->last_error, 0, 160)) . '</small>' : '');
         $rows .= '<tr><td><strong>' . $h($site->domain) . '</strong><br><small>' . $h($site->cdn_host) . '</small></td>'
             . '<td><a href="clientsservices.php?userid=' . (int) $site->client_id . '&id=' . (int) $site->service_id . '">#' . (int) $site->service_id . '</a></td>'
-            . '<td>' . $h(_enhance_cdn_plans()[$site->plan]['name'] ?? $site->plan) . '<br><small>' . $t('cdn.zone_short', ['zone' => (int) $site->zone_id]) . '</small></td>'
+            . '<td>' . $h($plans[$site->plan]['name'] ?? $site->plan) . '<br><small>' . $t('cdn.zone_short', ['zone' => (int) $site->zone_id]) . '</small></td>'
             . '<td>' . $status . '</td>'
             . '<td>' . ($u['has_data'] ? $h(_enhance_cdn_gb($u['month_bytes']) . ' / ' . _enhance_cdn_gb($u['limit_bytes'])) . ' (' . (int) $u['month_percent'] . '%)' : '-') . '</td>'
             . '<td>' . ($u['annuity'] && $u['has_data'] ? $h(_enhance_cdn_gb((int) $u['year_bytes']) . ' / ' . _enhance_cdn_gb($u['year_limit'])) : '-') . '</td>'
