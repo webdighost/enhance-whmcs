@@ -85,6 +85,11 @@ function _enhance_cdn_admin_fields(array $params): array
         foreach ($plans as $key => $plan) {
             $planOptions .= '<option value="' . $h($key) . '"' . (($site->plan ?? 'business') === $key ? ' selected' : '') . '>' . $h($plan['label']) . '</option>';
         }
+        // Statistics button and public URL: last line of the block, after the provider information.
+        $statsRow = '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid #e5e9ef;">'
+            . '<label style="font-weight:normal;margin:0;"><input type="checkbox" name="' . $n . '[stats]" value="1"' . (!empty($site->stats_enabled) ? ' checked' : '') . '> ' . $h(EnhanceLang::t('cdn.field_stats')) . '</label>'
+            . '<input type="url" class="form-control input-sm" style="width:420px;max-width:100%;" maxlength="500" name="' . $n . '[stats_url]" value="' . $h($site->stats_url ?? '') . '" placeholder="' . $h(EnhanceLang::t('cdn.field_stats_url_ph')) . '" aria-label="' . $h(EnhanceLang::t('cdn.field_stats_url')) . '">'
+            . '</div>';
         // Websites without the CDN stay collapsed so services with many sites remain readable.
         $title = '<i class="fas fa-globe"></i> ' . $h($domain)
             . ' <span class="label ' . ($active ? 'label-success' : 'label-default') . '">' . $h(EnhanceLang::t($active ? 'cdn.active' : 'cdn.inactive')) . '</span>'
@@ -106,11 +111,7 @@ function _enhance_cdn_admin_fields(array $params): array
             . '<label style="font-weight:normal;margin-right:14px;"><input type="checkbox" name="' . $n . '[sync]" value="1"> ' . $h(EnhanceLang::t('cdn.field_sync_now')) . '</label>'
             . '<label style="font-weight:normal;"><input type="checkbox" name="' . $n . '[confirm_shared]" value="1"> ' . $h(EnhanceLang::t('cdn.field_confirm_shared')) . '</label>'
             . '</div>'
-            . '<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:6px;">'
-            . '<label style="font-weight:normal;margin:0;"><input type="checkbox" name="' . $n . '[stats]" value="1"' . (!empty($site->stats_enabled) ? ' checked' : '') . '> ' . $h(EnhanceLang::t('cdn.field_stats')) . '</label>'
-            . '<input type="url" class="form-control input-sm" style="width:420px;max-width:100%;" maxlength="500" name="' . $n . '[stats_url]" value="' . $h($site->stats_url ?? '') . '" placeholder="' . $h(EnhanceLang::t('cdn.field_stats_url_ph')) . '" aria-label="' . $h(EnhanceLang::t('cdn.field_stats_url')) . '">'
-            . '</div>'
-            . ($site ? '' : '</div></details>');
+            . ($site ? '' : $statsRow . '</div></details>');
 
         if ($site) {
             $usage = EnhanceCdnStore::usage($site, gmdate('Y-m-d'));
@@ -156,7 +157,7 @@ function _enhance_cdn_admin_fields(array $params): array
                 }
                 $info[] = '<details><summary style="cursor:pointer;">' . $h(EnhanceLang::t('cdn.history')) . '</summary><table style="font-size:12px;margin-top:4px;">' . $rows . '</table></details>';
             }
-            $html .= '<div style="margin-top:8px;font-size:12px;line-height:1.7;">' . implode('<br>', $info) . '</div>';
+            $html .= '<div style="margin-top:8px;font-size:12px;line-height:1.7;">' . implode('<br>', $info) . '</div>' . $statsRow;
         }
         $html .= '</div>';
     }
